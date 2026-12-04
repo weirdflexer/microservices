@@ -6,6 +6,7 @@ import {DomainError} from './errors.mjs';
 import {SQLStore} from './store.mjs';
 import {HTTPGateway} from './http.mjs';
 import {BrokerWorker} from './messaging.mjs';
+import {observeHTTP} from './observe.mjs';
 import {utcnow} from './time.mjs';
 
 export function settingsFromEnvironment() {
@@ -51,7 +52,9 @@ export async function createApplication(name, Service, makeRoutes, {context = nu
       try { await service.tick?.(); } catch (error) { console.error(`Timer failed in ${name}: ${error.message}`); }
     }
   })() : Promise.resolve();
+  const observe = observeHTTP(name);
   const server = createServer(async (request, response) => {
+    if (observe(request, response)) return;
     const respond = (status, value, contentType = 'application/json; charset=utf-8') => {
       response.writeHead(status, {'content-type': contentType});
       response.end(contentType.startsWith('application/json') ? JSON.stringify(value) : value);

@@ -43,7 +43,7 @@ func Run(name string, build func(*Context) Application) {
 	worker := &Worker{Context: c, Service: service}
 	workerDone := make(chan struct{})
 	go func() { defer close(workerDone); worker.Run(ctx) }()
-	server := &http.Server{Addr: settings.ListenAddr, Handler: service.Handler(worker.Connected), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
+	server := &http.Server{Addr: settings.ListenAddr, Handler: observeHTTP(name, service.Handler(worker.Connected)), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
 	fail := make(chan error, 1)
 	go func() { log.Printf("%s listening on %s", name, settings.ListenAddr); fail <- server.ListenAndServe() }()
 	select {

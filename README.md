@@ -175,3 +175,9 @@ docker compose down
 
 Команда `docker compose down -v` дополнительно удаляет учебные базы и очередь;
 используйте её только для намеренного сброса стенда.
+
+## Практические работы 9 и 10
+
+- [Сборка, тесты и доставка образов](docs/practice-09.md)
+- [Метрики и журналы восьми сервисов](docs/practice-10.md)
+- [Отчёт Word](deliverables/module3_pr9-10.docx) · [Отчёт PDF](deliverables/module3_pr9-10.pdf)

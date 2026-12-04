@@ -1,0 +1,21 @@
+global:
+  scrape_interval: 5s
+scrape_configs:
+  - job_name: billiards
+    static_configs:
+      - targets: ["users:8000"]
+        labels: {service: users}
+      - targets: ["catalog:8000"]
+        labels: {service: catalog}
+      - targets: ["schedule:8000"]
+        labels: {service: schedule}
+      - targets: ["bookings:8000"]
+        labels: {service: bookings}
+      - targets: ["pricing:8000"]
+        labels: {service: pricing}
+      - targets: ["payments:8000"]
+        labels: {service: payments}
+      - targets: ["sessions:8000"]
+        labels: {service: sessions}
+      - targets: ["notifications:8000"]
+        labels: {service: notifications}

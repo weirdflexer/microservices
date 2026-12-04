@@ -9,6 +9,7 @@ from common.context import Context
 from common.errors import DomainError
 from common.http import HTTPGateway
 from common.messaging import BrokerWorker
+from common.observe import observe_http
 from common.settings import Settings
 from common.store import SQLStore
 
@@ -67,6 +68,7 @@ def make_app(name, Service, make_router, context=None, background=True):
                 ctx.store.close()
 
     app = FastAPI(title=f"Billiards · {name}", version="1.0.0", lifespan=lifespan)
+    observe_http(app, name)
     app.state.context = context
     app.state.service = state["service"]
 
