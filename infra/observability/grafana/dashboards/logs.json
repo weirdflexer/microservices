@@ -1,0 +1,90 @@
+{
+  "uid": "billiards-logs",
+  "title": "Бильярд · Журналы",
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "type": "textbox",
+        "name": "request_id",
+        "label": "ID запроса",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "logs",
+      "title": "Платежи · отклонённые подтверждения и HTTP 409",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "billiards-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service=\"payments\"} |= \"${request_id}\" | json | __error__=\"\" | event=\"payment_result_rejected\" or status=\"409\"",
+          "datasource": {
+            "type": "loki",
+            "uid": "billiards-loki"
+          },
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true
+      }
+    },
+    {
+      "id": 2,
+      "type": "logs",
+      "title": "Журналы сервисов, PostgreSQL и RabbitMQ",
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 14
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "billiards-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service=~\".+\"} |= \"${request_id}\"",
+          "datasource": {
+            "type": "loki",
+            "uid": "billiards-loki"
+          },
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true
+      }
+    }
+  ]
+}

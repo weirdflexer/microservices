@@ -1,6 +1,7 @@
 package gokit
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -8,6 +9,18 @@ import (
 	"sync"
 	"time"
 )
+
+type requestLogKey struct{}
+
+var jsonLogger = slog.New(slog.NewJSONHandler(os.Stdout, nil))
+
+// RequestLogger includes the request ID written to the response and access log.
+func RequestLogger(ctx context.Context) *slog.Logger {
+	if logger, ok := ctx.Value(requestLogKey{}).(*slog.Logger); ok {
+		return logger
+	}
+	return jsonLogger
+}
 
 type accessResponse struct {
 	http.ResponseWriter
@@ -30,7 +43,7 @@ func observeHTTP(service string, next http.Handler) http.Handler {
 	var mu sync.Mutex
 	var counts [6]uint64
 	var elapsed [6]float64
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	logger := jsonLogger.With("service", service)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/metrics" && r.Method == "GET" {
 			mu.Lock()
@@ -50,7 +63,10 @@ func observeHTTP(service string, next http.Handler) http.Handler {
 		}
 		start := time.Now()
 		out := &accessResponse{ResponseWriter: w}
-		next.ServeHTTP(out, r)
+		requestID := UUID()
+		requestLog := logger.With("request_id", requestID)
+		w.Header().Set("X-Request-ID", requestID)
+		next.ServeHTTP(out, r.WithContext(context.WithValue(r.Context(), requestLogKey{}, requestLog)))
 		status := out.status
 		if status == 0 {
 			status = http.StatusOK
@@ -60,6 +76,6 @@ func observeHTTP(service string, next http.Handler) http.Handler {
 		counts[status/100]++
 		elapsed[status/100] += duration
 		mu.Unlock()
-		logger.Info("HTTP request", "event", "http_request", "service", service, "method", r.Method, "status", status, "duration_ms", duration*1000)
+		requestLog.Info("HTTP request", "event", "http_request", "method", r.Method, "status", status, "duration_ms", duration*1000)
 	})
 }

@@ -4,18 +4,49 @@
 
 ## Демонстрация
 
-Из корня проекта:
+Из корня проекта запустите один из вариантов. Docker Compose:
 
 ```bash
 docker compose -f compose.yaml -f compose.observability.yaml up -d --build
-curl -i http://127.0.0.1:8002/practice-missing
-curl -s http://127.0.0.1:8002/metrics
-docker compose logs --no-log-prefix catalog | jq -Rc 'fromjson? | select(.event == "http_request" and .status == 404)'
 ```
 
-С Podman используйте podman-compose вместо docker compose. Если реализация Compose добавляет префиксы, журнал отдельного контейнера можно читать через podman logs. Вызов неизвестного пути даёт 404. При повторном запросе к /metrics счётчик с status_class="4xx" увеличивается на единицу.
+Podman на macOS (из терминала, где запущена Podman Machine):
 
-Откройте Prometheus на http://127.0.0.1:9090/targets. Все восемь целей должны быть UP. Откройте Grafana на http://127.0.0.1:3300/d/billiards-http (порт переопределяется GRAFANA_PORT). При первом локальном входе используются admin/admin, затем Grafana предлагает задать пароль. Источник данных и четыре панели загружаются автоматически.
+```bash
+engine_socket=$(podman info --format '{{.Host.RemoteSocket.Path}}')
+export CONTAINER_LOG_SOCKET="${engine_socket#unix://}"
+podman-compose -f compose.yaml -f compose.observability.yaml up -d --build
+```
+
+При нестандартном имени проекта задайте `COMPOSE_PROJECT_NAME` перед запуском. По этой метке Alloy выбирает контейнеры проекта. Для контрольного HTTP-запроса выполните:
+
+```bash
+curl -i http://127.0.0.1:8002/practice-missing
+curl -s http://127.0.0.1:8002/metrics
+```
+
+Вызов неизвестного пути даёт 404. При повторном запросе к /metrics счётчик с status_class="4xx" увеличивается на единицу.
+
+Откройте Prometheus на http://127.0.0.1:9090/targets. Все восемь целей должны быть UP. Откройте Grafana на http://127.0.0.1:3300/d/billiards-http (порт переопределяется GRAFANA_PORT). При первом локальном входе используются admin/admin, затем Grafana предлагает задать пароль. Источники Prometheus и Loki, дашборды метрик и журналов загружаются автоматически.
+
+## Где посмотреть логи
+
+Откройте [дашборд «Бильярд · Журналы»](http://127.0.0.1:3300/d/billiards-logs). Поток каждой службы получает метки `project` и `service`. Alloy читает stdout/stderr через закрытый прокси API контейнеров и отправляет их в Loki. История хранится в томе `loki-data` с периодом хранения 72 часа. В источники входят восемь приложений, PostgreSQL и RabbitMQ.
+
+1. Запустите интеграционный тест неверной суммы. Для Podman предварительно задайте `export TEST_COMPOSE=podman-compose`.
+
+   ```bash
+   RUN_HTTP_INTEGRATION=1 python -m pytest -v tests/integration/students/test_anvar.py::test_invalid_amount_keeps_payment_pending
+   ```
+
+2. На верхней панели появятся предупреждение `payment_result_rejected` и запись `http_request` со статусом 409. Скопируйте `request_id` из записи в поле «ID запроса». Обе строки относятся к одному обращению. В предупреждении сравните `expected_amount` и `received_amount` в копейках. HTTP-ответ Go-сервиса также содержит этот идентификатор в заголовке `X-Request-ID`.
+3. Для произвольного поиска откройте **Explore → Loki**. Выберите интервал, включающий запуск теста. Примеры запросов LogQL:
+
+   ```logql
+   {service="payments"} | json | event="payment_result_rejected"
+   {service="payments"} | json | status="409"
+   {service=~"postgres|rabbitmq"}
+   ```
 
 ## Как читать результаты
 

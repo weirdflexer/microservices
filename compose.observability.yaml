@@ -14,6 +14,36 @@ services:
       - ./infra/observability/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./infra/observability/grafana/dashboards:/var/lib/grafana/billiards:ro
       - grafana-data:/var/lib/grafana
+  loki:
+    image: docker.io/grafana/loki:3.5.5
+    command: ["-config.file=/etc/loki/billiards.yaml"]
+    volumes:
+      - ./infra/observability/loki.yaml:/etc/loki/billiards.yaml:ro
+      - loki-data:/loki
+  alloy:
+    image: docker.io/grafana/alloy:v1.10.2
+    command: ["run", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
+    environment:
+      LOG_PROJECT: ${COMPOSE_PROJECT_NAME:-billiards-practices}
+    volumes:
+      - ./infra/observability/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy-data:/var/lib/alloy
+    networks: [default, log-reader]
+    depends_on: [log-api, loki]
+  log-api:
+    image: docker.io/library/nginx:1.28-alpine
+    security_opt: ["label=disable"]
+    volumes:
+      - ${CONTAINER_LOG_SOCKET:-/var/run/docker.sock}:/run/engine.sock:ro
+      - ./infra/observability/log-api.conf:/etc/nginx/nginx.conf:ro
+    networks: [log-reader]
+networks:
+  default: {}
+  log-reader:
+    internal: true
+
 volumes:
   prometheus-data:
   grafana-data:
+  loki-data:
+  alloy-data:

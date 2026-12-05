@@ -115,6 +115,10 @@ func (s *Service) Result(ctx context.Context, id, status string, amount int64, c
 			return err
 		}
 		if !gokit.Equal(row["amount"], amount) || row["currency"] != currency {
+			gokit.RequestLogger(ctx).Warn("Payment confirmation rejected",
+				"event", "payment_result_rejected", "reason", "amount_or_currency_mismatch",
+				"expected_amount", row["amount"], "received_amount", amount,
+				"expected_currency", row["currency"], "received_currency", currency)
 			return gokit.Fail(409, "Сумма или валюта callback не совпадает с платежом")
 		}
 		if row["status"] == "succeeded" || row["status"] == status {
